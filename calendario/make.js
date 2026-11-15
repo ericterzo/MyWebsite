@@ -11,12 +11,14 @@ const OUT = process.argv[3] || (FOTO_DIR ? path.join(__dirname,'out','Calendario
 // Collage box: the wave hides everything below 146 mm, so tiles are laid out in 210 x 146 mm.
 const W = 210, H = 146, GAP = 1.2, DPI = 300;
 // Hand-tuned layouts. Key = month (1-12). Each tile: [file name prefix, [x,y,w,h] as fractions of the box, {fx,fy} focal point].
+// padTop: extend the photo upwards by mirroring its top edge (fraction of its height), to push a head away from the page edge.
+// clone: hide what the mirroring duplicated (e.g. the top of a head) by copying a clean strip from the same rows: x,w,from = fractions of the width, h = fraction of the height.
 // 'frame' = one portrait photo shown whole over a blurred copy of itself.
 // Months not listed here (or whose files changed) fall back to the automatic layout.
 const LAYOUT = {
   1: [['IMG-20260105',[0,0,.52,1],{fx:.5}], ['IMG-20260116',[.52,0,.48,1],{fx:.58}]],
   2: [['20260211',[0,0,1,1],{fy:.41}]],
-  3: [['20260304',[0,0,.5,1],{fx:.4}], ['IMG-20260323',[.5,0,.5,1],{}]],
+  3: [['20260304',[0,0,.5,1],{fx:.4}], ['IMG-20260323',[.5,0,.5,1],{padTop:.085,fy:0,clone:{x:.297,w:.31,h:.075,from:0}}]],
   4: [['IMG-20260406',[0,0,.5,1],{}], ['IMG-20260416',[.5,0,.5,1],{fx:.55}]],
   5: [['20260501',[0,0,.5,1],{fx:.6}], ['20260504',[.5,0,.5,1],{}]],
   6: [['IMG-20260624',[0,0,.5,1],{}], ['20260606',[.5,0,.5,1],{fx:.35}]],
@@ -140,7 +142,18 @@ async function collage(m, ps){
            `<img class="fr" src="${await crop(p,w,h)}" style="left:${mm((W-w)/2-GAP)};top:${mm(top-GAP)};width:${mm(w)};height:${mm(h)}">`;
   }
   let out='';
-  for(const [p,[bx,by,bw,bh],o] of lay){
+  for(let [p,[bx,by,bw,bh],o] of lay){
+    if(o.padTop){
+      const top=Math.round(p.h*o.padTop); let d=await sharp(p.data).extend({top,extendWith:'mirror'}).png().toBuffer();
+      if(o.clone){
+        const c=o.clone, pw=Math.round(c.w*p.w), ph=Math.round(c.h*p.h), f=Math.round(pw*.06);
+        // mask drawn on a canvas twice as tall, then cut, so the blur does not fade the top edge
+        const mask=await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${2*ph}"><defs><filter id="b"><feGaussianBlur stdDeviation="${f/2.2}"/></filter></defs><rect x="${f}" y="${-ph}" width="${pw-2*f}" height="${3*ph-f}" fill="#fff" filter="url(#b)"/></svg>`)).extract({left:0,top:ph,width:pw,height:ph}).png().toBuffer();
+        const patch=await sharp(d).extract({left:Math.round(c.from*p.w),top:0,width:pw,height:ph}).ensureAlpha().composite([{input:mask,blend:'dest-in'}]).png().toBuffer();
+        d=await sharp(d).composite([{input:patch,left:Math.round(c.x*p.w),top:0}]).png().toBuffer();
+      }
+      p={...p,data:d,h:p.h+top};
+    }
     const x0=bx*W+(bx>0?GAP/2:0), x1=(bx+bw)*W-(bx+bw<.999?GAP/2:0), y0=by*H+(by>0?GAP/2:0), y1=(by+bh)*H-(by+bh<.999?GAP/2:0);
     out+=`<img src="${await crop(p,x1-x0,y1-y0,{fx:o.fx,fy:o.fy})}" style="left:${mm(x0)};top:${mm(y0)};width:${mm(x1-x0)};height:${mm(y1-y0)}">`;
   }
