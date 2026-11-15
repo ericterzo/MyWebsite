@@ -22,8 +22,11 @@ Labelled "San/Santa <name>*" in the day square. Each has an asterisk note in Ita
 | 26 Sep | San Cosmo* | San Cosma (with his twin Damiano) |
 | 1 Nov | San Furio* | No saint, so celebrated at Ognissanti |
 
-## Next step (not done yet)
-Fill each month's picture area with a collage of only that month's photos. The month comes from the date in each photo's file name.
-- Separate the photos with a thin border.
-- Crop as needed, keeping the person (a baby) fully in the shot.
-- Ask the user what to do with months that have no photos.
+## Photo collages (done)
+- `node calendario/make.js <photoDir> [out.pdf]` builds the calendar with photos. Needs `sharp` as well as `playwright`. Without arguments it still builds the photo-free template in the repo root.
+- Photos are grouped by the month in the file name; exact duplicates are skipped.
+- Collages are laid out in the top 210 x 146 mm (the wave hides everything below that), with 1.2 mm white gaps.
+- `LAYOUT` at the top of `make.js` holds the hand-tuned tile positions and crop focal points per month. Months without an entry, or whose files changed, use an automatic layout.
+- The user is fine with the lower half of the body being cropped; keep the face and upper body in shot.
+- Photos and the photo PDF are kept out of the repo on purpose (public website). `calendario/foto/` and `calendario/out/` are git-ignored.
+- Nunito is bundled in `calendario/fonts/` so the build works offline.

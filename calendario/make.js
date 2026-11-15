@@ -1,4 +1,32 @@
+// Usage:
+//   node calendario/make.js                      -> template without photos (repo root PDF)
+//   node calendario/make.js <photoDir> [out.pdf] -> calendar with a photo collage per month
+// Photos are matched to a month by the date in the file name (e.g. 20260706_122612.jpg, IMG-20260105-WA0011.jpg).
+// Needs: playwright (Chromium) and, for photos, sharp.
 const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const FOTO_DIR = process.argv[2] || null;
+const OUT = process.argv[3] || (FOTO_DIR ? path.join(__dirname,'out','Calendario_2027_foto.pdf')
+                                         : path.join(__dirname,'..','Calendario_2027_onomastici.pdf'));
+// Collage box: the wave hides everything below 146 mm, so tiles are laid out in 210 x 146 mm.
+const W = 210, H = 146, GAP = 1.2, DPI = 300;
+// Hand-tuned layouts. Key = month (1-12). Each tile: [file name prefix, [x,y,w,h] as fractions of the box, {fx,fy} focal point].
+// 'frame' = one portrait photo shown whole over a blurred copy of itself.
+// Months not listed here (or whose files changed) fall back to the automatic layout.
+const LAYOUT = {
+  1: [['IMG-20260105',[0,0,.52,1],{fx:.5}], ['IMG-20260116',[.52,0,.48,1],{fx:.58}]],
+  2: [['20260211',[0,0,1,1],{fy:.41}]],
+  3: [['20260304',[0,0,.5,1],{fx:.4}], ['IMG-20260323',[.5,0,.5,1],{}]],
+  4: [['IMG-20260406',[0,0,.5,1],{}], ['IMG-20260416',[.5,0,.5,1],{fx:.55}]],
+  5: [['20260501',[0,0,.5,1],{fx:.6}], ['20260504',[.5,0,.5,1],{}]],
+  6: [['IMG-20260624',[0,0,.5,1],{}], ['20260606',[.5,0,.5,1],{fx:.35}]],
+  7: [['20260706',[0,0,.5,1],{}], ['20260721',[.5,0,.5,.5],{}], ['20260729',[.5,.5,.25,.5],{}], ['IMG-20260716',[.75,.5,.25,.5],{fy:.35}]],
+  8: [['20260808',[0,0,.5,1],{}], ['IMG-20260828',[.5,0,.5,1],{}]],
+  9: [['20260920',[0,0,.4,1],{}], ['20260927',[.4,0,.6,1],{fx:0}]],
+  10: [['20261016',[0,0,.57,1],{fy:1}], ['20261010',[.57,0,.43,.66],{fy:.52}], ['20261031',[.57,.66,.43,.34],{fy:1}]],
+  11: [['20251124',[0,0,1,1],{fy:.31}]],
+  12: [['20251225',[0,0,1,1],{fy:.59}]],
+};
 const YEAR = 2027;
 const mesi = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const giorni = ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
@@ -12,7 +40,7 @@ const santi = {'3-17':['San Patrick*',"San Patrick: si festeggia San Patrizio, v
  '9-26':['San Cosmo*',"San Cosmo: si festeggia San Cosma, medico e martire, venerato insieme al fratello gemello Damiano."],
  '11-1':['San Furio*',"San Furio: non esiste un santo con questo nome; come tutti i nomi senza santo, si festeggia a Ognissanti."],
  '7-17':['Santa Charlotte*',"Santa Charlotte: si festeggia Santa Carlotta della Risurrezione, una delle sedici Carmelitane martiri di Compiègne, ghigliottinate durante la Rivoluzione francese nel 1794."]};
-function page(m){
+function page(m, foto){
   const first = (new Date(YEAR,m,1).getDay()+6)%7, days = new Date(YEAR,m+1,0).getDate();
   const rows = Math.ceil((first+days)/7); let cells=''; const notes=[];
   for(let i=0;i<rows*7;i++){
@@ -22,18 +50,21 @@ function page(m){
     if(sa) notes.push(sa[1]);
   }
   return `<section class="pg">
-   <div class="photo"><svg viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="M0,120 L0,70 C250,0 500,130 1000,20 L1000,120 Z" fill="#fff"/></svg></div>
+   <div class="photo${foto?' has':''}">${foto||''}<svg viewBox="0 0 1000 120" preserveAspectRatio="none"><path d="M0,120 L0,70 C250,0 500,130 1000,20 L1000,120 Z" fill="#fff"/></svg></div>
    <div class="head"><div class="yr">${YEAR}</div><div class="mo">${mesi[m]}</div></div>
    <div class="grid" style="${notes.length?`bottom:${12+notes.length*4.5}mm;`:''}grid-template-rows:auto repeat(${rows},1fr)">
      ${giorni.map((g,i)=>`<div class="h ${i==6?'sunh':''}">${g}</div>`).join('')}${cells}
    </div>${notes.length?`<div class="notes">${notes.map(t=>`<p>* ${t}</p>`).join('')}</div>`:''}</section>`;
 }
-const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
+const html = fotos => `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Nunito;font-weight:200 1000;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname,'fonts','nunito-latin-wght-normal.woff2')).toString('base64')}) format('woff2')}
 @page{size:A4;margin:0} *{box-sizing:border-box;margin:0}
 body{font-family:Nunito,Arial,sans-serif;color:#3a3a5c}
 .pg{width:210mm;height:297mm;position:relative;page-break-after:always;overflow:hidden;background:#fff}
 .photo{position:absolute;top:0;left:0;right:0;height:158mm;background:#eef0f4}
+.photo.has{background:#fff}
+.photo img{position:absolute;display:block}
+.photo .fr{border:${GAP}mm solid #fff;box-sizing:content-box}
 .photo svg{position:absolute;bottom:-1px;left:0;width:100%;height:30mm}
 .head{position:absolute;top:156mm;right:14mm;text-align:right}
 .yr{font-size:15pt;color:#8a8fb5;font-weight:600;letter-spacing:1px}
@@ -49,6 +80,64 @@ body{font-family:Nunito,Arial,sans-serif;color:#3a3a5c}
 .notes{position:absolute;left:12mm;right:12mm;bottom:9mm;font-size:7.5pt;color:#5b6290;line-height:1.35}
 .notes p{margin-top:1mm}
 .f{position:absolute;left:1.6mm;right:1.2mm;bottom:1mm;font-size:7.5pt;font-weight:700;color:#c0446a;line-height:1.15}
-</style></head><body>${mesi.map((_,m)=>page(m)).join('')}</body></html>`;
-(async()=>{const b=await chromium.launch();const p=await b.newPage();await p.setContent(html,{waitUntil:'networkidle'});
-await p.pdf({path:require('path').join(__dirname,'..','Calendario_2027_onomastici.pdf'),format:'A4',printBackground:true});await b.close();})();
+</style></head><body>${mesi.map((_,m)=>page(m,fotos[m])).join('')}</body></html>`;
+
+// ---------- photos ----------
+const mm = v => v.toFixed(2)+'mm', px = v => Math.round(v/25.4*DPI);
+async function load(file){ // apply phone rotation, cap size
+  const sharp = require('sharp');
+  const {data,info} = await sharp(file).rotate().resize(3600,3600,{fit:'inside',withoutEnlargement:true}).jpeg({quality:95}).toBuffer({resolveWithObject:true});
+  return {file, data, w:info.width, h:info.height, a:info.width/info.height};
+}
+async function crop(p, tw, th, {fx=.5, fy=.5}={}){ // largest crop of the tile's shape, centred on the focal point
+  const sharp = require('sharp'), A = tw/th;
+  const cw = Math.round(Math.min(p.w, p.h*A)), ch = Math.round(Math.min(p.h, cw/A));
+  const left = Math.max(0, Math.min(p.w-cw, Math.round(fx*p.w-cw/2))), top = Math.max(0, Math.min(p.h-ch, Math.round(fy*p.h-ch/2)));
+  const buf = await sharp(p.data).extract({left,top,width:cw,height:ch}).resize(Math.min(cw,px(tw)),null).jpeg({quality:88}).toBuffer();
+  return 'data:image/jpeg;base64,'+buf.toString('base64');
+}
+function autoLayout(ps){ // fallback when a month has no hand-tuned layout
+  if(ps.length==1) return [[ps[0],[0,0,1,1],{fy:.4}]];
+  if(ps.length==2){ const s=Math.min(.65,Math.max(.35,ps[0].a/(ps[0].a+ps[1].a))); return [[ps[0],[0,0,s,1],{}],[ps[1],[s,0,1-s,1],{}]]; }
+  const n=ps.length-1; return [[ps[0],[0,0,.5,1],{}], ...ps.slice(1).map((p,i)=>[p,[.5,i/n,.5,1/n],{}])];
+}
+async function collage(m, ps){
+  const sharp = require('sharp');
+  let lay = LAYOUT[m+1];
+  if(Array.isArray(lay)){
+    const tiles = lay.map(([pre,box,o])=>[ps.find(p=>path.basename(p.file).startsWith(pre)),box,o]);
+    lay = tiles.every(t=>t[0]) && tiles.length==ps.length ? tiles : null;
+  } else if(lay=='frame' && ps.length!=1) lay = null;
+  if(!lay) lay = autoLayout(ps);
+  if(lay=='frame'){
+    const p = ps[0], top = 4, h = 134, w = h*p.a;
+    const bg = await sharp(p.data).resize(840,632,{fit:'cover'}).blur(14).modulate({brightness:1.06,saturation:.85}).jpeg({quality:80}).toBuffer();
+    return `<img src="data:image/jpeg;base64,${bg.toString('base64')}" style="left:0;top:0;width:${W}mm;height:158mm">`+
+           `<img class="fr" src="${await crop(p,w,h)}" style="left:${mm((W-w)/2-GAP)};top:${mm(top-GAP)};width:${mm(w)};height:${mm(h)}">`;
+  }
+  let out='';
+  for(const [p,[bx,by,bw,bh],o] of lay){
+    const x0=bx*W+(bx>0?GAP/2:0), x1=(bx+bw)*W-(bx+bw<.999?GAP/2:0), y0=by*H+(by>0?GAP/2:0), y1=(by+bh)*H-(by+bh<.999?GAP/2:0);
+    out+=`<img src="${await crop(p,x1-x0,y1-y0,{fx:o.fx,fy:o.fy})}" style="left:${mm(x0)};top:${mm(y0)};width:${mm(x1-x0)};height:${mm(y1-y0)}">`;
+  }
+  return out;
+}
+async function fotos(){
+  if(!FOTO_DIR) return [];
+  const seen = new Set(), byMonth = Array.from({length:12},()=>[]);
+  for(const f of fs.readdirSync(FOTO_DIR).filter(f=>/\.(jpe?g|png)$/i.test(f)).sort()){
+    const d = f.match(/(20\d\d)(\d\d)(\d\d)/); if(!d){ console.warn('no date in name, skipped:',f); continue; }
+    const hash = crypto.createHash('md5').update(fs.readFileSync(path.join(FOTO_DIR,f))).digest('hex');
+    if(seen.has(hash)){ console.warn('duplicate, skipped:',f); continue; } seen.add(hash);
+    byMonth[+d[2]-1].push(path.join(FOTO_DIR,f));
+  }
+  const res=[];
+  for(let m=0;m<12;m++){
+    if(!byMonth[m].length){ console.warn('no photos for',mesi[m]); res.push(''); continue; }
+    res.push(await collage(m, await Promise.all(byMonth[m].map(load))));
+  }
+  return res;
+}
+(async()=>{const f=await fotos();fs.mkdirSync(path.dirname(OUT),{recursive:true});
+const b=await chromium.launch();const p=await b.newPage();await p.setContent(html(f),{waitUntil:'load'});await p.evaluate(()=>document.fonts.ready);
+await p.pdf({path:OUT,format:'A4',printBackground:true});await b.close();console.log('written',OUT);})();
