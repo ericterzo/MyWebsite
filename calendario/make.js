@@ -56,13 +56,18 @@ function page(m, foto){
      ${giorni.map((g,i)=>`<div class="h ${i==6?'sunh':''}">${g}</div>`).join('')}${cells}
    </div>${notes.length?`<div class="notes">${notes.map(t=>`<p>* ${t}</p>`).join('')}</div>`:''}</section>`;
 }
-const html = fotos => `<!doctype html><html><head><meta charset="utf-8"><style>
+const html = (fotos, cover='') => `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:Nunito;font-weight:200 1000;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname,'fonts','nunito-latin-wght-normal.woff2')).toString('base64')}) format('woff2')}
 @page{size:A4;margin:0} *{box-sizing:border-box;margin:0}
 body{font-family:Nunito,Arial,sans-serif;color:#3a3a5c}
 .pg{width:210mm;height:297mm;position:relative;page-break-after:always;overflow:hidden;background:#fff}
 .photo{position:absolute;top:0;left:0;right:0;height:158mm;background:#eef0f4}
 .photo.has{background:#fff}
+.cover img{position:absolute;display:block}
+.cover .cw{position:absolute;left:0;width:100%;height:10mm}
+.band{position:absolute;left:0;right:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.t1{font-size:92pt;font-weight:900;color:#2f4fa8;line-height:.95;letter-spacing:2px}
+.t2{font-size:30pt;font-weight:700;color:#c0446a;line-height:1.2}
 .photo img{position:absolute;display:block}
 .photo .fr{border:${GAP}mm solid #fff;box-sizing:content-box}
 .photo svg{position:absolute;bottom:-1px;left:0;width:100%;height:30mm}
@@ -80,9 +85,28 @@ body{font-family:Nunito,Arial,sans-serif;color:#3a3a5c}
 .notes{position:absolute;left:12mm;right:12mm;bottom:9mm;font-size:7.5pt;color:#5b6290;line-height:1.35}
 .notes p{margin-top:1mm}
 .f{position:absolute;left:1.6mm;right:1.2mm;bottom:1mm;font-size:7.5pt;font-weight:700;color:#c0446a;line-height:1.15}
-</style></head><body>${mesi.map((_,m)=>page(m,fotos[m])).join('')}</body></html>`;
+</style></head><body>${cover}${mesi.map((_,m)=>page(m,fotos[m])).join('')}</body></html>`;
 
 // ---------- photos ----------
+// Cover page: every photo in date order, 4 per row, with a title band across the middle.
+const TITOLO = String(YEAR), SOTTOTITOLO = 'Un anno di Cosmini', BAND = 58, COLS = 4;
+// Vertical focal point (face height, 0 = top, 1 = bottom) per photo for the cover's landscape tiles. Default .4.
+const COVER_FY = {'20251124':.3,'20251225':.47,'20260304':.85,'IMG-20260323':.2,'20260706':.55,'20260729':.5,'20260808':.52,
+  '20260920':.62,'20261016':.52,'IMG-20260406':.42,'IMG-20260416':.42,'20260501':.42,'20261010':.42,'IMG-20260716':.38,'IMG-20260624':.33};
+async function cover(ps){
+  const rows = Math.ceil(ps.length/COLS), topRows = Math.ceil(rows/2), th = (297-BAND)/rows, by = topRows*th;
+  let out = '';
+  for(let r=0;r<rows;r++){
+    const row = ps.slice(r*COLS,(r+1)*COLS), tw = W/row.length, y = r*th + (r>=topRows?BAND:0);
+    for(let c=0;c<row.length;c++){
+      const x0=c*tw+(c?GAP/2:0), x1=(c+1)*tw-(c<row.length-1?GAP/2:0), y0=y+(r&&r!=topRows?GAP/2:0), y1=y+th-(r<rows-1&&r!=topRows-1?GAP/2:0);
+      const k = Object.keys(COVER_FY).find(k=>path.basename(row[c].file).startsWith(k));
+      out+=`<img src="${await crop(row[c],x1-x0,y1-y0,{fy:k?COVER_FY[k]:.4})}" style="left:${mm(x0)};top:${mm(y0)};width:${mm(x1-x0)};height:${mm(y1-y0)}">`;
+    }
+  }
+  const wave = (flip)=>`<svg class="cw" style="top:${mm(flip?by+BAND-1:by-9)};${flip?'transform:scaleY(-1);':''}" viewBox="0 0 1000 100" preserveAspectRatio="none"><path d="M0,100 L0,60 C250,0 500,110 1000,25 L1000,100 Z" fill="#fff"/></svg>`;
+  return `<section class="pg cover">${out}${wave(0)}${wave(1)}<div class="band" style="top:${mm(by)};height:${BAND}mm"><div class="t1">${TITOLO}</div><div class="t2">${SOTTOTITOLO}</div></div></section>`;
+}
 const mm = v => v.toFixed(2)+'mm', px = v => Math.round(v/25.4*DPI);
 async function load(file){ // apply phone rotation, cap size
   const sharp = require('sharp');
@@ -124,20 +148,22 @@ async function collage(m, ps){
 }
 async function fotos(){
   if(!FOTO_DIR) return [];
-  const seen = new Set(), byMonth = Array.from({length:12},()=>[]);
+  const seen = new Set(), all = [], byMonth = Array.from({length:12},()=>[]);
   for(const f of fs.readdirSync(FOTO_DIR).filter(f=>/\.(jpe?g|png)$/i.test(f)).sort()){
     const d = f.match(/(20\d\d)(\d\d)(\d\d)/); if(!d){ console.warn('no date in name, skipped:',f); continue; }
     const hash = crypto.createHash('md5').update(fs.readFileSync(path.join(FOTO_DIR,f))).digest('hex');
     if(seen.has(hash)){ console.warn('duplicate, skipped:',f); continue; } seen.add(hash);
-    byMonth[+d[2]-1].push(path.join(FOTO_DIR,f));
+    const ph = await load(path.join(FOTO_DIR,f)); ph.date = d[0];
+    byMonth[+d[2]-1].push(ph); all.push(ph);
   }
   const res=[];
   for(let m=0;m<12;m++){
     if(!byMonth[m].length){ console.warn('no photos for',mesi[m]); res.push(''); continue; }
-    res.push(await collage(m, await Promise.all(byMonth[m].map(load))));
+    res.push(await collage(m, byMonth[m]));
   }
+  if(all.length) res.cover = await cover(all.sort((a,b)=>a.date.localeCompare(b.date)));
   return res;
 }
 (async()=>{const f=await fotos();fs.mkdirSync(path.dirname(OUT),{recursive:true});
-const b=await chromium.launch();const p=await b.newPage();await p.setContent(html(f),{waitUntil:'load'});await p.evaluate(()=>document.fonts.ready);
+const b=await chromium.launch();const p=await b.newPage();await p.setContent(html(f,f.cover),{waitUntil:'load'});await p.evaluate(()=>document.fonts.ready);
 await p.pdf({path:OUT,format:'A4',printBackground:true});await b.close();console.log('written',OUT);})();

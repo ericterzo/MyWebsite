@@ -30,3 +30,4 @@ Labelled "San/Santa <name>*" in the day square. Each has an asterisk note in Ita
 - The user is fine with the lower half of the body being cropped; keep the face and upper body in shot.
 - Photos and the photo PDF are kept out of the repo on purpose (public website). `calendario/foto/` and `calendario/out/` are git-ignored.
 - Nunito is bundled in `calendario/fonts/` so the build works offline.
+- Cover page (first page, only when photos are given): all photos in date order, 4 per row, with a white wavy band across the middle reading "2027" and "Un anno di Cosmini". Title, subtitle and per-photo face heights (`COVER_FY`) are at the top of the photo section in `make.js`.
