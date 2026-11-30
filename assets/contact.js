@@ -20,7 +20,7 @@
   }
   function valid(input) {
     if (input.type === 'checkbox') return input.checked;
-    if (!input.value.trim()) return false;
+    if (!input.value.trim()) return input.getAttribute('data-required') !== 'true';
     return input.type !== 'email' || input.checkValidity();
   }
   function say(text, ok) {
@@ -28,7 +28,8 @@
     status.classList.toggle('vo-form-status-error', !ok);
   }
 
-  form.querySelectorAll('[data-required="true"]').forEach(function (input) {
+  function checked() { return form.querySelectorAll('[data-required="true"], input[type="email"]'); }
+  checked().forEach(function (input) {
     input.addEventListener(input.type === 'checkbox' ? 'change' : 'input', function () {
       if (valid(input)) showError(input, false);
     });
@@ -38,7 +39,7 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     var first = null;
-    form.querySelectorAll('[data-required="true"]').forEach(function (input) {
+    checked().forEach(function (input) {
       var ok = valid(input);
       showError(input, !ok);
       if (!ok && !first) first = input;
@@ -56,24 +57,26 @@
     button.disabled = true;
     button.textContent = 'Sending…';
     say('', true);
+    var email = field('email').value.trim();
+    var data = {
+      access_key: key,
+      subject: 'New message from verdantoutpost.com',
+      from_name: 'Verdant Outpost Games website',
+      name: field('name').value.trim(),
+      email: email || 'No email given',
+      message: field('message').value.trim()
+    };
+    if (email) data.replyto = email;
     fetch('https://api.web3forms.com/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        access_key: key,
-        subject: 'New message from verdantoutpost.com',
-        from_name: 'Verdant Outpost Games website',
-        name: field('name').value.trim(),
-        email: field('email').value.trim(),
-        replyto: field('email').value.trim(),
-        message: field('message').value.trim()
-      })
+      body: JSON.stringify(data)
     })
       .then(function (response) { return response.json().catch(function () { return {}; }); })
       .then(function (data) {
         if (!data.success) throw new Error(data.message || 'not sent');
         form.reset();
-        say('Thank you! Your message has been sent, and I’ll get back to you soon.', true);
+        say('Thank you! Your message has been sent.', true);
       })
       .catch(function () {
         say('Sorry, your message could not be sent. Please try again later, or message me on Instagram or Facebook.', false);
