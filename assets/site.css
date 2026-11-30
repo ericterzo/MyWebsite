@@ -201,3 +201,9 @@
 
 .vo-downloads { margin-top: 26px; }
 .vo-downloads .vo-button { margin-top: 0; }
+
+/* Contact form additions */
+.vo-form-status { margin: 12px 0 0; min-height: 1.4em; font: 500 16px/1.4 Roboto, Arial, sans-serif; }
+.vo-form-status-error { color: #ffe08a; }
+.vo-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.form-button[disabled] { opacity: 0.7; cursor: progress; }
