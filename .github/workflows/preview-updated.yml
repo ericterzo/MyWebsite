@@ -1,0 +1,13 @@
+name: Preview updated
+
+# Runs on every push to the preview branch; "Publish site to GitHub Pages"
+# then republishes the site with the new preview at /preview/.
+on:
+  push:
+    branches: [preview]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Preview branch updated to ${GITHUB_SHA}"
