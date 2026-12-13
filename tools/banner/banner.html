@@ -1,0 +1,85 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Verdant Outpost roll-up banner, 850 x 2000 mm. Images come from out/ (python3 make_assets.py). -->
+<base href="out/">
+<style>
+@font-face { font-family: Bevan; src: url(Bevan-Regular.ttf); }
+@font-face { font-family: Rye; src: url(Rye-Regular.ttf); }
+@font-face { font-family: Roboto; font-weight: 500; src: url(roboto500.woff2); }
+@page { size: 850mm 2000mm; margin: 0; }
+html, body { margin: 0; padding: 0; }
+.banner { position: relative; width: 850mm; height: 2000mm; overflow: hidden; background: #f6f0e2; }
+.abs { position: absolute; }
+
+/* ---- A Tavola! (top) ---- */
+.tav { left: 0; top: 0; width: 850mm; height: 720mm; overflow: hidden; }
+.tav-tiles { left: 0; top: 0; width: 850mm; height: 720mm; }
+.tav-edge { left: 0; top: 714mm; width: 850mm; height: 6mm; background: #163a6e; border-top: 1.5mm solid #d9a21f; box-sizing: border-box; }
+.tav-cart { left: 50%; top: 45mm; width: 660mm; transform: translateX(-50%); filter: drop-shadow(0 4mm 6mm rgba(22,58,110,.35)); }
+.fan { left: 50%; top: 420mm; width: 0; height: 0; }
+.fan img { position: absolute; width: 140mm; left: -70mm; top: 0; transform-origin: 50% 420mm;
+  border-radius: 5mm; box-shadow: 0 3mm 8mm rgba(22,58,110,.45); }
+
+/* ---- Verdant Outpost (middle) ---- */
+.clouds { left: 25mm; top: 690mm; width: 800mm; opacity: .8; }
+.tower { left: 50%; top: 765mm; width: 210mm; transform: translateX(-50%); }
+.name { left: 0; right: 0; top: 1052mm; text-align: center; color: #385427; font-family: Bevan; }
+.name .w { display: block; font-size: 88mm; line-height: 1; transform: scaleX(1.25); }
+.games { left: 0; right: 0; top: 1236mm; text-align: center; font-family: Roboto; font-weight: 500;
+  font-size: 34mm; letter-spacing: 24mm; text-indent: 24mm; color: #CF9129; }
+
+/* ---- Dakota 1877 (bottom) ---- */
+.divider { left: 0; top: 1309mm; width: 850mm; height: 6mm; background: #6b3a1c;
+  border-top: 1.5mm solid #d9a21f; border-bottom: 1.5mm solid #d9a21f; box-sizing: border-box; }
+.dk-bg { left: 0; top: 1305mm; width: 850mm; height: 470mm; background: #f3e4c6; }
+.town { left: -75mm; top: 1330mm; width: 1000mm; }
+.dk-title { left: 0; right: 0; top: 1355mm; text-align: center; font-family: Rye; font-size: 92mm; line-height: 1;
+  color: #6b3a1c; -webkit-text-stroke: 1.6mm #f6f0e2; paint-order: stroke fill; }
+.dk-tag { left: 70mm; right: 70mm; top: 1462mm; text-align: center; font-family: Roboto; font-weight: 500;
+  font-size: 22mm; line-height: 1.3; color: #4a2c16;
+  text-shadow: 0 0 3mm #f6f0e2, 0 0 3mm #f6f0e2, 0 0 6mm #f6f0e2; }
+
+/* ---- Footer ---- */
+.foot { left: 0; right: 0; bottom: 0; height: 230mm; background: #385427; color: #fff;
+  text-align: center; font-family: Roboto; font-weight: 500; }
+.foot .url { margin-top: 62mm; font-size: 38mm; letter-spacing: .5mm; }
+.foot .ig { margin-top: 10mm; font-size: 26mm; color: #e7d29b; }
+.qr { bottom: 32mm; width: 165mm; height: 165mm; border-radius: 6mm; overflow: hidden; box-shadow: 0 2mm 6mm rgba(0,0,0,.25); }
+.qr img { width: 100%; height: 100%; display: block; }
+.qr-cap { bottom: 12mm; width: 165mm; text-align: center; font-family: Roboto; font-weight: 500; font-size: 13mm; color: #e7d29b; }
+</style></head>
+<body><div class="banner">
+
+  <!-- A Tavola! -->
+  <div class="abs tav">
+    <img class="abs tav-tiles" src="tav-tiles.png" alt="">
+    <img class="abs tav-cart" src="tav-cart.png" alt="">
+    <div class="abs fan">
+      <img src="cards/pasta-6.png"    style="transform:rotate(-24deg)" alt="">
+      <img src="cards/formaggi-8.png" style="transform:rotate(-12deg)" alt="">
+      <img src="cards/pasta-10.png"   style="transform:rotate(0deg)" alt="">
+      <img src="cards/carni-8.png"    style="transform:rotate(12deg)" alt="">
+      <img src="cards/forno-8.png"    style="transform:rotate(24deg)" alt="">
+    </div>
+    <div class="abs tav-edge"></div>
+  </div>
+
+  <!-- Verdant Outpost -->
+  <img class="abs clouds" src="clouds.png" alt="">
+  <img class="abs tower" src="tower.svg" alt="">
+  <div class="abs name"><span class="w">VERDANT</span><span class="w">OUTPOST</span></div>
+  <div class="abs games">GAMES</div>
+
+  <!-- Dakota 1877 -->
+  <div class="abs dk-bg"></div>
+  <img class="abs town" src="town.png" alt="">
+  <div class="abs dk-title">DAKOTA 1877</div>
+  <div class="abs divider"></div>
+  <div class="abs dk-tag">Gather workers, mine the mountain and build the best town in the West</div>
+
+  <div class="abs foot"><div class="url">verdantoutpost.com</div><div class="ig">@verdant.outpost</div></div>
+  <div class="abs qr" style="left:30mm"><img src="qr.svg" alt=""></div>
+  <div class="abs qr" style="right:30mm"><img src="qr.svg" alt=""></div>
+  <div class="abs qr-cap" style="left:30mm">Scan to visit</div>
+  <div class="abs qr-cap" style="right:30mm">Scan to visit</div>
+</div></body></html>

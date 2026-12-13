@@ -1,0 +1,95 @@
+"""Builds every image the banner uses into tools/banner/out/ (not committed).
+
+    pip install potracer segno
+    python3 tools/banner/make_assets.py      (needs the italian-cards repo next to MyWebsite)
+
+Then: node tools/banner/pdf.cjs (the 850 x 2000 mm PDF) and python3 tools/banner/big.py (600 dpi).
+"""
+import shutil, subprocess, sys
+from pathlib import Path
+import numpy as np
+from PIL import Image, ImageFilter
+
+HERE = Path(__file__).resolve().parent
+SITE = HERE.parents[1]
+CARDS_REPO = SITE.parent / "italian-cards"
+OUT = HERE / "out"
+OUT.mkdir(exist_ok=True)
+
+# Fonts
+shutil.copy(CARDS_REPO / "fonts/brand/Bevan-Regular.ttf", OUT)
+shutil.copy(CARDS_REPO / "fonts/brand/Rye-Regular.ttf", OUT)
+shutil.copy(SITE / "wp-content/themes/gox/public/fonts/Roboto-latin_latin-ext-500.woff2", OUT / "roboto500.woff2")
+
+# The watchtower, traced to vector from the original V.O. logo
+import potrace
+im = Image.open(CARDS_REPO / "brand/source/verdant-outpost-original.png").convert("RGB")
+a = np.asarray(im).astype(int)[:600]
+r, g, b = a[..., 0], a[..., 1], a[..., 2]
+gold = (r > 150) & (r - b > 80)
+ink = (a.mean(2) < 200) | gold
+
+def trace(mask, scale=4):
+    m = Image.fromarray((mask * 255).astype("uint8")).resize((mask.shape[1] * scale, mask.shape[0] * scale), Image.BICUBIC).filter(ImageFilter.GaussianBlur(2))
+    p = potrace.Bitmap(np.asarray(m) <= 127).trace(turdsize=20, alphamax=1.0, opttolerance=0.2)
+    d = []
+    for c in p:
+        s = c.start_point
+        d.append(f"M{s.x/scale:.2f},{s.y/scale:.2f}")
+        for seg in c.segments:
+            if seg.is_corner:
+                d.append(f"L{seg.c.x/scale:.2f},{seg.c.y/scale:.2f}L{seg.end_point.x/scale:.2f},{seg.end_point.y/scale:.2f}")
+            else:
+                d.append(f"C{seg.c1.x/scale:.2f},{seg.c1.y/scale:.2f} {seg.c2.x/scale:.2f},{seg.c2.y/scale:.2f} {seg.end_point.x/scale:.2f},{seg.end_point.y/scale:.2f}")
+        d.append("Z")
+    return "".join(d)
+
+(OUT / "tower.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 16 432 574"><path fill="#385427" fill-rule="evenodd" d="{trace(ink)}"/><path fill="#CF9129" fill-rule="evenodd" d="{trace(gold)}"/></svg>')
+
+# Cirrus clouds, faded out at the edges
+c = Image.open(SITE / "assets/home/cirrus.webp").convert("RGB").resize((2000, 1558), Image.LANCZOS)
+w, h = c.size
+yy, xx = np.mgrid[0:h, 0:w]
+rr = np.sqrt(((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2)
+c.putalpha(Image.fromarray((np.clip(1 - rr, 0, 1) ** 0.8 * 0.55 * 255).astype("uint8")))
+c.save(OUT / "clouds.png")
+
+# Dakota town, faded in at the top
+t = Image.open(SITE / "wp-content/uploads/go-x/u/53798fca-54f7-48b2-a604-a15d59b68792/image.png").convert("RGB")
+t = t.resize((t.width * 2, t.height * 2), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 40, 2))
+w, h = t.size
+al = np.ones((h, w), np.float32)
+f = int(h * 0.42)
+al[:f] = np.linspace(0, 1, f)[:, None] ** 1.3
+t.putalpha(Image.fromarray((al * 255).astype("uint8")))
+t.save(OUT / "town.png")
+
+# QR code for the website
+import segno
+q = segno.make("https://www.verdantoutpost.com/", error="m", micro=False)
+n = len(q.matrix)
+d = []
+for y, row in enumerate(q.matrix):
+    x = 0
+    while x < n:
+        if row[x]:
+            e = x
+            while e < n and row[e]:
+                e += 1
+            d.append(f"M{x},{y}h{e-x}v1h{x-e}z")
+            x = e
+        else:
+            x += 1
+(OUT / "qr.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {n+8} {n+8}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="{n+8}" height="{n+8}" fill="#fff"/><path fill="#1d2a14" d="{"".join(d)}"/></svg>')
+
+# A Tavola!: the current cards at about 600 dpi, the box's tiles and its label
+subprocess.run(["node", "build/cards.mjs", "pasta-6", "formaggi-8", "pasta-10", "carni-8", "forno-8", "--dpr=5", f"--out={OUT / 'cards'}"], cwd=CARDS_REPO, check=True)
+sys.path.insert(0, str(CARDS_REPO / "build/box"))
+import art
+art.textures()
+(OUT / "tav-tiles.svg").write_text(art.svg_doc((0, 0, 850.0, 720.0), art.tiles(850.0, 720.0, scale=13.0)))
+(OUT / "tav-cart.svg").write_text(art.svg_doc((-33, -18, 33, 18), art.cartouche(0, 0, shadow=False)))
+render = str(CARDS_REPO / "build/box/render.mjs")
+subprocess.run(["node", render, str(OUT / "tav-tiles.svg"), str(OUT / "tav-tiles.png"), "8"], cwd=CARDS_REPO, check=True)
+subprocess.run(["node", render, str(OUT / "tav-cart.svg"), str(OUT / "tav-cart.png"), "200"], cwd=CARDS_REPO, check=True)
+print("assets in", OUT)
