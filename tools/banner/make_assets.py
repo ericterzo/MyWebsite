@@ -64,23 +64,28 @@ al[:f] = np.linspace(0, 1, f)[:, None] ** 1.3
 t.putalpha(Image.fromarray((al * 255).astype("uint8")))
 t.save(OUT / "town.png")
 
-# QR code for the website
+# QR codes: the website, and Instagram in Instagram's magenta
 import segno
-q = segno.make("https://www.verdantoutpost.com/", error="m", micro=False)
-n = len(q.matrix)
-d = []
-for y, row in enumerate(q.matrix):
-    x = 0
-    while x < n:
-        if row[x]:
-            e = x
-            while e < n and row[e]:
-                e += 1
-            d.append(f"M{x},{y}h{e-x}v1h{x-e}z")
-            x = e
-        else:
-            x += 1
-(OUT / "qr.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {n+8} {n+8}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="{n+8}" height="{n+8}" fill="#fff"/><path fill="#1d2a14" d="{"".join(d)}"/></svg>')
+
+def qr(url, ink, name):
+    q = segno.make(url, error="m", micro=False)
+    n = len(q.matrix)
+    d = []
+    for y, row in enumerate(q.matrix):
+        x = 0
+        while x < n:
+            if row[x]:
+                e = x
+                while e < n and row[e]:
+                    e += 1
+                d.append(f"M{x},{y}h{e-x}v1h{x-e}z")
+                x = e
+            else:
+                x += 1
+    (OUT / name).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {n+8} {n+8}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="{n+8}" height="{n+8}" fill="#fff"/><path fill="{ink}" d="{"".join(d)}"/></svg>')
+
+qr("https://www.verdantoutpost.com/", "#1d2a14", "qr.svg")
+qr("https://www.instagram.com/verdant.outpost/", "#b0287a", "qr-instagram.svg")
 
 # A Tavola!: the current cards at about 600 dpi, the box's tiles and its label
 subprocess.run(["node", "build/cards.mjs", "pasta-6", "formaggi-8", "pasta-10", "carni-8", "forno-8", "--dpr=5", f"--out={OUT / 'cards'}"], cwd=CARDS_REPO, check=True)
