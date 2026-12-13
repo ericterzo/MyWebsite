@@ -4,34 +4,41 @@ Three versions of the banner, built from HTML into a print PDF and rasters. Not 
 
 | File | Version |
 |---|---|
-| `banner-hex.html` | **Current one.** A Tavola! tiles at the top and Dakota sky at the bottom meet behind an old-paper hexagon (70% size) with the Verdant Outpost logo, overgrown with ivy evenly round its six edges. Footer: website QR (left, "Website"), Instagram-style QR (right, gradient with the camera glyph, "Instagram"), verdantoutpost.com and the Instagram logo + @verdant.outpost. |
+| `banner-hex.html` | **Current one.** A Tavola! tiles at the top and Dakota sky at the bottom meet behind an old-paper hexagon (70% size) with the Verdant Outpost logo, overgrown with ivy evenly round its six edges. The Dakota panel is a flat-lay of real game components (`dakota_assets.py`). Footer: website QR (left, "Website"), Instagram-style QR (right, gradient with the camera glyph, "Instagram"), verdantoutpost.com and the Instagram logo + @verdant.outpost. |
 | `banner-circle.html` | Same, with an old-paper circle instead of the hexagon (older QR footer). |
 | `banner.html` | The first layout: A Tavola! panel, Verdant Outpost middle, Dakota panel, separated by thin lines. |
 
 ## Building
 
-Needs the `italian-cards` repo checked out next to `MyWebsite` (the A Tavola! cards, tiles, label and fonts come from it), Python 3 with Pillow and numpy, Node with Playwright, and poppler (`pdftoppm`).
+Needs the `italian-cards` repo checked out next to `MyWebsite` (the A Tavola! cards, tiles, label and fonts come from it), Python 3, Node with Playwright and three (`npm i playwright three` here or in a folder above), and poppler (`pdftoppm`). The Dakota panel reads Eric's Dakota folder, `G:\My Drive\Boardgame Design\MINE TOWNS` (set `MINE_TOWNS` for another copy); nothing in that folder is changed.
 
 ```bash
-pip install potracer segno img2pdf
+pip install pillow numpy potracer segno img2pdf
+npx playwright install chromium
 python3 tools/banner/make_assets.py          # images into tools/banner/out/ (cards re-rendered from italian-cards)
 python3 tools/banner/hex_assets.py           # the hexagon's paper and ivy
+node tools/banner/dakota3d.mjs               # mine carts and meeples, rendered from Eric's 3D cart model
+python3 tools/banner/dakota_assets.py        # the Dakota component spread, out/dakota-spread.png
+node tools/banner/preview.cjs                # quick previews: out/preview/banner.png and dakota.png
 node tools/banner/pdf.cjs banner-hex.html verdant-outpost-banner-hex-85x200cm.pdf    # vector print PDF in out/
 python3 tools/banner/render300.py            # 300 dpi PNG + PDF of the hexagon version
 python3 tools/banner/big.py verdant-outpost-banner-hex-85x200cm                      # 600 dpi JPEG + TIFF
 ```
 
-Everything is in millimetres on an 850 × 2000 mm page. `out/` is not committed.
+Everything is in millimetres on an 850 � 2000 mm page. `out/` is not committed.
 
-## Next task: a new Dakota 1877 panel (bottom of `banner-hex.html`)
+On Windows: italian-cards' build imports Playwright from `/opt/node-tools/node_modules` and builds paths from `URL.pathname`. Link `C:\opt\node-tools\node_modules` to a `node_modules` that has Playwright, and use `fileURLToPath` in `build/cards.mjs`, `build/box/render.mjs` (and `hat.as_posix()` in `build/box/art.py`).
 
-Eric doesn't want the single AI painting (`out/town.png`, from the old website upload) as the Dakota panel any more. Replace it with a composition of real game components from his Dakota folder (the game's old name was **Mine Towns**): `G:\My Drive\Boardgame Design\MINE TOWNS` on his computer.
+## The Dakota panel
 
-- Look through the folder first, especially his **pitch decks**, and take the style and layout ideas from them.
-- Build a flat-lay style assembly of components: cards (fanned), mine carts, an arrangement of mine tiles, player boards, meeples, with soft shadows so it reads like a component spread, not AI art.
-- Keep the **DAKOTA 1877** title (Rye, brown) and the line "Gather workers, mine the mountain and build the best town in the West" above it, the Dakota sky background meeting A Tavola! behind the hexagon, and the green footer with both QR codes below it unchanged.
-- The panel runs from just below the hexagon (about 1290 mm) to the footer at 1770 mm; the title sits at about 1345 mm.
-- Use the highest-resolution source files available: the banner prints at 85 × 200 cm, so art should be at least 150–300 dpi at its printed size.
-- Copy the assets used into `tools/banner/` (or have `make_assets.py` read them from the folder) so the build can be repeated, show Eric a preview before rendering print files, then render the 300 dpi PNG + PDF.
+`dakota_assets.py` lays real components out like a photographed table, at about 1.15 times life size (the carts and meeples larger, so they read from a distance), with soft shadows from the top left:
 
-Work on the `preview` branch of MyWebsite and push there.
+| Piece | Source in the Dakota folder | At print size |
+|---|---|---|
+| Event cards (Mine Collapse, Duel, Train) | `DECK DESIGN/Deck EXP/Export_19, 30, 17.png` (bleed trimmed) | about 210 dpi |
+| Player board | `Boards/new_player board.png` | about 260 dpi |
+| Mine tiles | `MineTiles/*.png` (300 px), redrawn sharp at 300 dpi from their flat colours | 300 dpi |
+| Mine carts, meeples | `Prints/minecart 3p.obj` and `Symbols/meeple.svg`, rendered in 3D by `dakota3d.mjs` | 300 dpi or more |
+
+Positions, sizes and which cards and tiles are used are at the bottom of `dakota_assets.py`; the meeples in the carts are at the top of `dakota3d.mjs`.
+
