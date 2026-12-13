@@ -140,7 +140,7 @@ def vine(points, rng, leaf_max=19.0, every=15.0, width=4.2, branches=True):
         leaves.append(leaf(lx, ly, ang + rng.uniform(-0.3, 0.3), size, rng.choice(GREENS)))
         if rng.random() < 0.14:
             curls.append(tendril(pts[i][0], pts[i][1], ang - side * 1.2, rng, 10))
-        if branches and t < 0.85 and rng.random() < 0.16:
+        if branches and t < 0.85 and rng.random() < 0.10:
             # a side shoot wandering off the stem, mostly outwards
             ba = heading + outward * math.radians(rng.uniform(25, 70))
             L = rng.uniform(40, 95)
@@ -164,19 +164,13 @@ def ivy():
         L = math.hypot(dx, dy)
         return (p[0] + dx / L * out, p[1] + dy / L * out)
     v = [push(p) for p in V]
-    groups = [
-        # up the left side from the bottom-left corner, over the left corner and along the top
-        vine([(v[4][0] - 30, v[4][1] + 40), v[4], v[3], v[2], lerp(v[2], v[1], 0.42)], rng, 30, 10, 5.5),
-        vine([(v[4][0] - 10, v[4][1] + 30), lerp(v[4], v[3], 0.5), v[3], lerp(v[3], v[2], 0.7)], rng, 26, 11, 4.0),
-        # up the right side from the bottom-right corner, onto the top edge
-        vine([(v[5][0] + 35, v[5][1] + 35), v[5], v[0], v[1], lerp(v[1], v[2], 0.38)], rng, 30, 10, 5.5),
-        vine([(v[5][0] + 15, v[5][1] + 30), lerp(v[5], v[0], 0.6), v[0], lerp(v[0], v[1], 0.6)], rng, 26, 11, 4.0),
-        # a shorter one creeping along the bottom edge
-        vine([(v[4][0] + 10, v[4][1] + 25), lerp(v[4], v[5], 0.55)], rng, 22, 11, 3.6),
-        vine([(v[5][0] - 5, v[5][1] + 25), lerp(v[5], v[4], 0.3)], rng, 20, 11, 3.2),
-        # one hanging over the top-right corner, down the right side
-        vine([lerp(v[2], v[1], 0.62), lerp(v[2], v[1], 0.4)], rng, 18, 11, 2.8),
-    ]
+    # one stem along each edge, all of the same weight, each rooted a little before a corner and
+    # creeping a little past the next one, so the ivy is spread evenly all the way round
+    groups = []
+    for k in range(6):
+        a, b, c = v[k], v[(k + 1) % 6], v[(k + 2) % 6]
+        prev = v[(k - 1) % 6]
+        groups.append(vine([lerp(a, prev, 0.12), a, b, lerp(b, c, 0.18)], rng, 24, 11, 4.2))
     rim = " ".join(f"{f(x)},{f(y)}" for x, y in V)
     inner = " ".join(f"{f(CX + (x - CX) * 0.955)},{f(CY + (y - CY) * 0.955)}" for x, y in V)
     y0, y1 = 560, 1400
