@@ -93,3 +93,39 @@ render = str(CARDS_REPO / "build/box/render.mjs")
 subprocess.run(["node", render, str(OUT / "tav-tiles.svg"), str(OUT / "tav-tiles.png"), "8"], cwd=CARDS_REPO, check=True)
 subprocess.run(["node", render, str(OUT / "tav-cart.svg"), str(OUT / "tav-cart.png"), "200"], cwd=CARDS_REPO, check=True)
 print("assets in", OUT)
+
+# ---- Circle version (banner-circle.html) ----
+# Tiles running down to the middle, where they meet Dakota behind the circle
+(OUT / "tav-tiles-tall.svg").write_text(art.svg_doc((0, 0, 850.0, 990.0), art.tiles(850.0, 990.0, scale=13.0)))
+subprocess.run(["node", render, str(OUT / "tav-tiles-tall.svg"), str(OUT / "tav-tiles-tall.png"), "8"], cwd=CARDS_REPO, check=True)
+
+# Old paper disc: warm base, blotchy stains, fine grain, edges burnt darker
+def blotches(n, sigma, seed):
+    rng = np.random.default_rng(seed)
+    small = max(8, int(n / sigma))
+    z = Image.fromarray((rng.random((small, small)) * 255).astype("uint8")).resize((n, n), Image.BICUBIC)
+    z = z.filter(ImageFilter.GaussianBlur(n / small))
+    z = np.asarray(z, np.float32) / 255
+    return (z - z.mean()) / (z.std() + 1e-6)
+
+N = 6000
+yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+rr = np.sqrt((xx - N / 2) ** 2 + (yy - N / 2) ** 2) / (N / 2)
+del xx, yy
+base = np.array([239, 226, 196], np.float32)
+burnt = np.array([176, 136, 84], np.float32)
+stain = 0.5 * blotches(N, 400, 1) + 0.3 * blotches(N, 120, 2) + 0.2 * blotches(N, 40, 3)
+edge = np.clip((rr - 0.62) / 0.38, 0, 1) ** 1.8
+amount = np.clip(0.10 + 0.06 * stain + 0.75 * edge, 0, 1)
+del stain, edge
+col = base[None, None, :] * (1 - amount[..., None]) + burnt[None, None, :] * amount[..., None]
+del amount
+grain = np.random.default_rng(4).normal(0, 6, (N, N)).astype(np.float32)
+col += grain[..., None]
+del grain
+paper_tex = Image.open(art.TEX / "paper.png").convert("L").resize((N, N), Image.BICUBIC)
+col *= (0.85 + 0.15 * np.asarray(paper_tex, np.float32) / 255)[..., None]
+alpha = np.clip((1 - rr) * N / 2, 0, 1)
+disc = np.dstack([np.clip(col, 0, 255), alpha * 255]).astype("uint8")
+Image.fromarray(disc, "RGBA").save(OUT / "paper-circle.png")
+print("circle assets done")
