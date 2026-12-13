@@ -85,7 +85,39 @@ def qr(url, ink, name):
     (OUT / name).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {n+8} {n+8}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="{n+8}" height="{n+8}" fill="#fff"/><path fill="{ink}" d="{"".join(d)}"/></svg>')
 
 qr("https://www.verdantoutpost.com/", "#1d2a14", "qr.svg")
-qr("https://www.instagram.com/verdant.outpost/", "#b0287a", "qr-instagram.svg")
+
+
+def qr_instagram(url, name):
+    """Instagram-style: high error correction so a badge can sit in the middle, the modules in a
+    pink-to-purple gradient, and the camera glyph on a white rounded tile in Instagram's colours."""
+    q = segno.make(url, error="h", micro=False)
+    n = len(q.matrix)
+    c = n / 2
+    hole = 5.0                                   # half the badge's size, in modules
+    d = []
+    for y, row in enumerate(q.matrix):
+        for x, on in enumerate(row):
+            if on and not (abs(x + 0.5 - c) < hole + 0.5 and abs(y + 0.5 - c) < hole + 0.5):
+                d.append(f"M{x},{y}h1v1h-1z")
+    g = 3.9                                      # half the glyph's size
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {n+8} {n+8}">
+<defs>
+  <linearGradient id="mods" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#e1306c"/><stop offset=".5" stop-color="#c13584"/><stop offset="1" stop-color="#833ab4"/></linearGradient>
+  <radialGradient id="glyph" cx=".25" cy="1.05" r="1.25"><stop offset="0" stop-color="#fdc468"/><stop offset=".25" stop-color="#fa7e1e"/><stop offset=".5" stop-color="#d62976"/><stop offset=".75" stop-color="#962fbf"/><stop offset="1" stop-color="#4f5bd5"/></radialGradient>
+</defs>
+<rect x="-4" y="-4" width="{n+8}" height="{n+8}" fill="#fff"/>
+<path fill="url(#mods)" shape-rendering="crispEdges" d="{"".join(d)}"/>
+<rect x="{c-hole}" y="{c-hole}" width="{2*hole}" height="{2*hole}" rx="2" fill="#fff"/>
+<g transform="translate({c} {c})">
+  <rect x="{-g}" y="{-g}" width="{2*g}" height="{2*g}" rx="2.2" fill="url(#glyph)"/>
+  <rect x="{-g+0.75}" y="{-g+0.75}" width="{2*g-1.5}" height="{2*g-1.5}" rx="1.5" fill="none" stroke="#fff" stroke-width="0.62"/>
+  <circle r="1.6" fill="none" stroke="#fff" stroke-width="0.62"/>
+  <circle cx="1.85" cy="-1.85" r="0.42" fill="#fff"/>
+</g>
+</svg>"""
+    (OUT / name).write_text(svg)
+
+qr_instagram("https://www.instagram.com/verdant.outpost/", "qr-instagram.svg")
 
 # A Tavola!: the current cards at about 600 dpi, the box's tiles and its label
 subprocess.run(["node", "build/cards.mjs", "pasta-6", "formaggi-8", "pasta-10", "carni-8", "forno-8", "--dpr=5", f"--out={OUT / 'cards'}"], cwd=CARDS_REPO, check=True)
