@@ -23,6 +23,7 @@ html, body { margin: 0; padding: 0; }
 /* ---- Verdant Outpost (middle) ---- */
 .clouds { left: 25mm; top: 940mm; width: 800mm; opacity: .7; }
 .hex { left: 75mm; top: 676.9mm; width: 700mm; height: 606.2mm; filter: drop-shadow(0 6mm 9mm rgba(40,25,10,.45)); }
+.mid { left: 0; top: 0; width: 850mm; height: 2000mm; transform: scale(.7); transform-origin: 425mm 980mm; }
 .ivy { left: 0; top: 560mm; width: 850mm; height: 840mm; }
 .tower { left: 50%; top: 785mm; width: 150mm; transform: translateX(-50%); }
 .name { left: 0; right: 0; top: 993mm; text-align: center; color: #385427; font-family: Bevan; }
@@ -70,12 +71,14 @@ html, body { margin: 0; padding: 0; }
   <img class="abs clouds" src="clouds.png" alt="">
   <img class="abs town" src="town.png" alt="">
   <div class="abs meet"></div>
-  <!-- Verdant Outpost, in the paper hexagon -->
+  <!-- Verdant Outpost, in the paper hexagon (the whole group scaled about its centre) -->
+  <div class="abs mid">
   <img class="abs hex" src="paper-hex.png" alt="">
   <img class="abs tower" src="tower.svg" alt="">
   <div class="abs name"><span class="w">VERDANT</span><span class="w">OUTPOST</span></div>
   <div class="abs games">GAMES</div>
   <img class="abs ivy" src="hex-ivy.svg" alt="">
+  </div>
 
   <div class="abs dk-title">DAKOTA 1877</div>
   <div class="abs dk-tag">Gather workers, mine the mountain and build the best town in the West</div>
