@@ -32,6 +32,7 @@ DY = -12.0                                        # moves the whole spread up (-
 # The pieces below are laid out at one size, then the whole spread is enlarged by S about the
 # footer (AY) and the middle of the banner: sideways only by SX, so it stays inside the edges.
 S, SX, AY = 1.15, 1.08, 1772.0
+LIFT = 22.0                                       # then all of it up, clear of the footer (at 1770), mm
 
 # ---------------------------------------------------------------- the pieces
 def rounded(im, r_px):
@@ -174,7 +175,7 @@ def place(im, cx, cy, rot=0.0, lift=1.0, flat=True):
     their own shadow, so `flat=False` adds only a faint contact shadow."""
     if S != 1:
         im = im.resize((round(im.width * S), round(im.height * S)), Image.LANCZOS)
-    cx, cy = 425 + (cx - 425) * SX, AY + (cy + DY - AY) * S
+    cx, cy = 425 + (cx - 425) * SX, AY + (cy + DY - AY) * S - LIFT
     pad = round(12 * PX)
     big = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
     big.paste(im, (pad, pad))
@@ -210,7 +211,7 @@ def perspective(im, top, squash):
 miner = box_image(lambda w, h: 1500 < h < 2500 and 0.45 < w / h < 0.5)   # 851 x 1782 px
 MH = 300 * S                                                              # his height, mm (131 dpi)
 miner = miner.resize((round(MH * miner.width / miner.height * PX), round(MH * PX)), Image.LANCZOS)
-paste_clip(miner, round(8 * PX), round((1772 - MH - TOP) * PX))
+paste_clip(miner, round(8 * PX), round((1772 - LIFT - MH - TOP) * PX))
 
 # ---- the player board in the middle, turned a little; the meeples stand on its spaces
 BX, BY, BROT, BS = 478.0, 1612.0, -2.0, 1.05        # centre (mm), turn, size against life size
@@ -280,7 +281,7 @@ for (col, row), name, q in MINE:
     sh, (dx, dy) = shadow(im, (0.5, 0.8), 1.0, 0.3)
     flat.alpha_composite(sh, (x + dx, y + dy)); flat.alpha_composite(im, (x, y))
 mine = perspective(flat, 0.7, 0.56)
-place(mine, 735, 1615, rot=1.5, flat=False)
+place(mine, 717, 1615, rot=1.5, flat=False)
 
 # ---- a fan of event cards next to the miner: Mine Collapse, Duel, Train
 CS = 1.4
