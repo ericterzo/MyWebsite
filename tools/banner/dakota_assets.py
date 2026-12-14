@@ -59,6 +59,25 @@ def tile_palette():
     counts = np.bincount(np.asarray(q).ravel(), minlength=40) / len(allpx)
     return pal[counts > 0.0015].astype(np.float32)
 
+ROCK_SHADE = 0.62                                  # the rock and the tunnel's rim, darker than in the files
+
+def darker(pal):
+    """The tile colours with the grey rock and rim darkened; gems, silver and the tunnel unchanged."""
+    out = pal.copy()
+    grey = (pal.max(1) - pal.min(1) < 20) & (pal.mean(1) > 80) & (pal.mean(1) < 215)
+    out[grey] *= ROCK_SHADE
+    return out
+
+def openings(name, quarter_turns):
+    """Which sides (N E S W) the tile's tunnel reaches, read from its pixels, after turning it."""
+    src = next(p for p in TILE_FILES if p.stem == name or p.stem.startswith(name + " "))
+    dark = np.asarray(Image.open(src).convert("L"), np.float32) < 80
+    h, w = dark.shape
+    edge = {"N": dark[2, w // 2 - 30:w // 2 + 30], "E": dark[h // 2 - 30:h // 2 + 30, w - 3],
+            "S": dark[h - 3, w // 2 - 30:w // 2 + 30], "W": dark[h // 2 - 30:h // 2 + 30, 2]}
+    sides = "NESW"
+    return {sides[(sides.index(k) + quarter_turns) % 4] for k, v in edge.items() if v.mean() > 0.3}
+
 def tile(name, size_mm):
     """A mine tile redrawn at print size: every pixel snapped to the tiles' flat colours, then each
     colour's area enlarged smoothly, so the edges come out clean instead of blurred."""
@@ -76,7 +95,7 @@ def tile(name, size_mm):
         m = np.asarray(m.filter(ImageFilter.GaussianBlur(n / 300 * 0.6)), np.float32)
         better = m > best
         best[better], out[better] = m[better], k
-    rgb = PALETTE[out].astype("uint8")
+    rgb = darker(PALETTE)[out].astype("uint8")
     im = Image.fromarray(rgb).resize((n // 2, n // 2), Image.LANCZOS)
     return rounded(im, round(0.5 * PX))
 
@@ -184,11 +203,41 @@ def on_board(u, v):
 # ---- the mine on the right, seen at an angle like the carts: it starts at the nearest tile and
 # forks as it runs away from the viewer. (column, row) with row 4 nearest; tile file; quarter turns.
 T, GAP = 56.0, 0.3                                 # tile size and the gap between tiles, mm
-MINE = [((1, 4), "S__", 0),                        # the way in
-        ((1, 3), "TJ", 3), ((2, 3), "T_R", 2),     # first fork: a branch to the right, past a ruby
+MINE = [((1, 4), "S__", 0),                        # the way in, open towards the viewer
+        ((1, 3), "TJ", 2), ((2, 3), "T_R", 2),     # first fork: a branch to the right, past a ruby
         ((2, 2), "S_S", 0), ((2, 1), "E_DD", 0),   #   ... up past silver to two diamonds
-        ((1, 2), "S_C", 0), ((1, 1), "TJ", 1),     # the main shaft past coal to a second fork
+        ((1, 2), "S_C", 0), ((1, 1), "TJ", 0),     # the main shaft past coal to a second fork
         ((0, 1), "E_G", 3), ((1, 0), "E_bonanza", 0)]   # gold to the left, the bonanza at the far end
+ENTRANCE = ((1, 4), "S")                           # the one tunnel end left open: where the miners come in
+
+def check_mine():
+    """Every tunnel end must meet the next tile's tunnel, except the entrance, and every tile must
+    be reachable from the entrance; stops the build otherwise."""
+    step = {"N": (0, -1), "E": (1, 0), "S": (0, 1), "W": (-1, 0)}
+    opp = {"N": "S", "S": "N", "E": "W", "W": "E"}
+    open_ = {cell: openings(n, q) for cell, n, q in MINE}
+    for (c, r), sides in open_.items():
+        for d in sides:
+            if ((c, r), d) == ENTRANCE:
+                continue
+            nb = (c + step[d][0], r + step[d][1])
+            if nb not in open_ or opp[d] not in open_[nb]:
+                raise SystemExit(f"mine: the tunnel at {(c, r)} going {d} leads nowhere")
+        for d in "NESW":
+            nb = (c + step[d][0], r + step[d][1])
+            if nb in open_ and opp[d] in open_[nb] and d not in sides:
+                raise SystemExit(f"mine: the tunnel at {nb} runs into rock at {(c, r)}")
+    seen, todo = set(), [ENTRANCE[0]]
+    while todo:
+        c, r = todo.pop()
+        if (c, r) in seen:
+            continue
+        seen.add((c, r))
+        todo += [(c + step[d][0], r + step[d][1]) for d in open_[(c, r)] if ((c, r), d) != ENTRANCE]
+    if seen != set(open_):
+        raise SystemExit(f"mine: not connected to the entrance: {set(open_) - seen}")
+
+check_mine()
 cols, rows = 3, 5
 pitch = (T + GAP) * PX
 flat = Image.new("RGBA", (round(cols * pitch + 4 * PX), round(rows * pitch + 4 * PX)), (0, 0, 0, 0))
