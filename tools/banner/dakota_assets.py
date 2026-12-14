@@ -26,9 +26,12 @@ OUT = HERE / "out"
 SRC = Path(os.environ.get("MINE_TOWNS", "G:/My Drive/Boardgame Design/MINE TOWNS"))
 DPI = 300
 PX = DPI / 25.4                                   # pixels per mm
-TOP, HEIGHT = 1460.0, 320.0                       # the layer's place on the banner, mm
+TOP, HEIGHT = 1400.0, 380.0                       # the layer's place on the banner, mm
 W, H = round(850 * PX), round(HEIGHT * PX)
 DY = -12.0                                        # moves the whole spread up (-) or down (+), mm
+# The pieces below are laid out at one size, then the whole spread is enlarged by S about the
+# footer (AY) and the middle of the banner: sideways only by SX, so it stays inside the edges.
+S, SX, AY = 1.15, 1.08, 1772.0
 
 # ---------------------------------------------------------------- the pieces
 def rounded(im, r_px):
@@ -169,12 +172,14 @@ def place(im, cx, cy, rot=0.0, lift=1.0, flat=True):
     """Puts `im` centred on (cx, cy) banner mm. Flat things (cards, tiles, the board) get a soft
     shadow down and to the right, longer the higher they sit (`lift`, mm); the 3D renders carry
     their own shadow, so `flat=False` adds only a faint contact shadow."""
+    if S != 1:
+        im = im.resize((round(im.width * S), round(im.height * S)), Image.LANCZOS)
+    cx, cy = 425 + (cx - 425) * SX, AY + (cy + DY - AY) * S
     pad = round(12 * PX)
     big = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
     big.paste(im, (pad, pad))
     if rot:
         big = big.rotate(-rot, Image.BICUBIC, expand=True)
-    cy += DY
     x = round(cx * PX - big.width / 2)
     y = round((cy - TOP) * PX - big.height / 2)
     if flat:
@@ -203,7 +208,7 @@ def perspective(im, top, squash):
 
 # ---- the miner from the box, on the left, standing on the footer
 miner = box_image(lambda w, h: 1500 < h < 2500 and 0.45 < w / h < 0.5)   # 851 x 1782 px
-MH = 300.0                                                                # his height, mm (151 dpi)
+MH = 300 * S                                                              # his height, mm (131 dpi)
 miner = miner.resize((round(MH * miner.width / miner.height * PX), round(MH * PX)), Image.LANCZOS)
 paste_clip(miner, round(8 * PX), round((1772 - MH - TOP) * PX))
 
@@ -275,7 +280,7 @@ for (col, row), name, q in MINE:
     sh, (dx, dy) = shadow(im, (0.5, 0.8), 1.0, 0.3)
     flat.alpha_composite(sh, (x + dx, y + dy)); flat.alpha_composite(im, (x, y))
 mine = perspective(flat, 0.7, 0.56)
-place(mine, 750, 1615, rot=1.5, flat=False)
+place(mine, 735, 1615, rot=1.5, flat=False)
 
 # ---- a fan of event cards next to the miner: Mine Collapse, Duel, Train
 CS = 1.4

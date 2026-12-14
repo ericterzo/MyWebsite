@@ -40,7 +40,7 @@ On Windows: italian-cards' build imports Playwright from `/opt/node-tools/node_m
 | Saloon and School tokens on the board | cut out of `GAME CRAFTER PRINTS/CustomLargePunchout_Houses_front.png` and `CustomMediumPunchout_Schools_front.png` | about 290 dpi |
 | Mine tiles | `MineTiles/*.png` (300 px), redrawn sharp at 300 dpi from their flat colours, laid out in play (every tunnel leads back to the entrance at the nearest tile; `check_mine()` stops the build otherwise), rock darkened, tilted away from the viewer | 300 dpi |
 | Mine carts, meeples | `Prints/minecart 3p.obj` and `Symbols/meeple.svg`, rendered in 3D by `dakota3d.mjs`; the meeples are 10 mm thick, so three stand in a row in a cart | 300 dpi or more |
-| Miner silhouette (left) | the 851 × 1782 px miner in `BOX/Dakotabox_2.pdf`, 300 mm tall | 151 dpi |
+| Miner silhouette (left) | the 851 × 1782 px miner in `BOX/Dakotabox_2.pdf`, 345 mm tall | 131 dpi |
 | Watercolour paper behind the panel | the spattered paper in `BOX/Dakotabox_2.pdf`, turned on its side, paler, fading in under the sky (`out/dakota-paper.png`) | about 130 dpi (soft texture) |
 
 Positions, sizes and which cards and tiles are used are at the bottom of `dakota_assets.py`; the meeples in the carts are at the top of `dakota3d.mjs`.
