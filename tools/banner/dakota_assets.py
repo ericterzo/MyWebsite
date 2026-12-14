@@ -90,7 +90,36 @@ def render3d(name, px_per_mm_render, scale):
 CART_PPM = 2400 / (2 * 420 * np.tan(np.radians(6)))       # the renders' pixels per mm (camera in dakota3d.mjs)
 MEEPLE_PPM = 2400 / (2 * 230 * np.tan(np.radians(6)))
 
+
+def box_image(match):
+    """An image from the box artwork (BOX/Dakotabox_2.pdf), with its transparency."""
+    import io, pymupdf
+    d = pymupdf.open(SRC / "BOX" / "Dakotabox_2.pdf")
+    for x, smask, w, h, *_ in d.get_page_images(0, full=True):
+        if match(w, h):
+            pm = pymupdf.Pixmap(d, x)
+            if pm.n - pm.alpha > 3:
+                pm = pymupdf.Pixmap(pymupdf.csRGB, pm)
+            if smask:
+                pm = pymupdf.Pixmap(pm, pymupdf.Pixmap(d, smask))
+            return Image.open(io.BytesIO(pm.tobytes("png"))).convert("RGBA")
+    raise SystemExit("box image not found")
+
+def paper():
+    """The box's spattered watercolour paper behind the Dakota panel, out/dakota-paper.png: turned on
+    its side to run across the banner, fading in from the sky at the top. Kept at its own
+    resolution (about 130 dpi across 850 mm); it is soft enough not to need more."""
+    im = box_image(lambda w, h: h > 4000 and 0.45 < w / h < 0.52).rotate(90, expand=True).convert("RGB")
+    im = Image.fromarray((255 - (255 - np.asarray(im, np.float32)) * 0.55).astype("uint8"))   # paler, so the pieces stand out
+    a = np.ones((im.height, im.width), np.float32)
+    f = int(im.height * 0.28)
+    a[:f] = np.linspace(0, 1, f)[:, None] ** 1.6
+    im.putalpha(Image.fromarray((a * 255).astype("uint8")))
+    im.save(OUT / "dakota-paper.png")
+    return im.size
+
 # ---------------------------------------------------------------- the table
+print('paper', paper())
 layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
 def shadow(im, off_mm, blur_mm, opacity):
@@ -122,11 +151,29 @@ def paste_clip(im, x, y):
     if r > l and b > t:
         layer.alpha_composite(im.crop((l, t, r, b)), (x + l, y + t))
 
-# the player board in the middle, turned a little; the meeples stand on its spaces
-BX, BY, BROT, BS = 440.0, 1622.0, -2.0, 1.15        # centre (mm), turn, size against life size
+def perspective(im, top, squash):
+    """Tilts a flat picture away from the viewer: the far (top) edge shrinks to `top` times the
+    near edge and the whole is squashed to `squash` of its height, as a camera sees a table."""
+    w, h = im.size
+    H2 = round(h * squash)
+    dst = [((1 - top) / 2 * w, 0), ((1 + top) / 2 * w, 0), (w, H2), (0, H2)]
+    src = [(0, 0), (w, 0), (w, h), (0, h)]
+    A = []
+    for (x, y), (u, v) in zip(dst, src):
+        A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); A.append([0, 0, 0, x, y, 1, -v * x, -v * y])
+    coef = np.linalg.solve(np.array(A, float), np.array([c for uv in src for c in uv], float))
+    return im.transform((w, H2), Image.PERSPECTIVE, tuple(coef), Image.BICUBIC)
+
+# ---- the miner from the box, on the left, standing on the footer
+miner = box_image(lambda w, h: 1500 < h < 2500 and 0.45 < w / h < 0.5)   # 851 x 1782 px
+MH = 300.0                                                                # his height, mm (151 dpi)
+miner = miner.resize((round(MH * miner.width / miner.height * PX), round(MH * PX)), Image.LANCZOS)
+paste_clip(miner, round(8 * PX), round((1772 - MH - TOP) * PX))
+
+# ---- the player board in the middle, turned a little; the meeples stand on its spaces
+BX, BY, BROT, BS = 478.0, 1612.0, -2.0, 1.05        # centre (mm), turn, size against life size
 bw, bh = 297 * BS, 210 * BS
-b = board()
-place(b.resize((round(bw * PX), round(bh * PX)), Image.LANCZOS), BX, BY, rot=BROT, lift=2.5)
+place(board().resize((round(bw * PX), round(bh * PX)), Image.LANCZOS), BX, BY, rot=BROT, lift=2.5)
 
 def on_board(u, v):
     """Banner mm of a point on the board, given as fractions of its width and height."""
@@ -134,31 +181,40 @@ def on_board(u, v):
     c, s = np.cos(np.radians(BROT)), np.sin(np.radians(BROT))
     return BX + x * c - y * s, BY + x * s + y * c
 
-# the mine on the right, as it grows in play: (column, row), tile file, quarter turns clockwise
-T, GAP = 40.0, 0.4                                 # tile size and the gap between tiles, mm
-MINE = [((1, 0), "S__", 0), ((1, 1), "XJ", 0), ((0, 1), "E_G", 3), ((2, 1), "TJ", 0), ((3, 1), "E_DD", 1),
-        ((1, 2), "S_C", 0), ((2, 2), "T_R", 3), ((3, 2), "E_bonanza", 1), ((1, 3), "E_S", 2)]
-MX, MY, MROT = 655.0, 1515.0, 3.0                  # centre of the top-left grid square, and the mine's turn
+# ---- the mine on the right, seen at an angle like the carts: it starts at the nearest tile and
+# forks as it runs away from the viewer. (column, row) with row 4 nearest; tile file; quarter turns.
+T, GAP = 56.0, 0.3                                 # tile size and the gap between tiles, mm
+MINE = [((1, 4), "S__", 0),                        # the way in
+        ((1, 3), "TJ", 3), ((2, 3), "T_R", 2),     # first fork: a branch to the right, past a ruby
+        ((2, 2), "S_S", 0), ((2, 1), "E_DD", 0),   #   ... up past silver to two diamonds
+        ((1, 2), "S_C", 0), ((1, 1), "TJ", 1),     # the main shaft past coal to a second fork
+        ((0, 1), "E_G", 3), ((1, 0), "E_bonanza", 0)]   # gold to the left, the bonanza at the far end
+cols, rows = 3, 5
+pitch = (T + GAP) * PX
+flat = Image.new("RGBA", (round(cols * pitch + 4 * PX), round(rows * pitch + 4 * PX)), (0, 0, 0, 0))
 rng = np.random.default_rng(3)
-c, s = np.cos(np.radians(MROT)), np.sin(np.radians(MROT))
 for (col, row), name, q in MINE:
-    im = tile(name, T).rotate(-90 * q, expand=True)
-    dx, dy = col * (T + GAP), row * (T + GAP)
-    place(im, MX + dx * c - dy * s, MY + dx * s + dy * c, rot=MROT + rng.uniform(-1.0, 1.0), lift=0.8)
+    im = tile(name, T).rotate(-90 * q, expand=True).rotate(rng.uniform(-0.8, 0.8), Image.BICUBIC, expand=True)
+    x = round(2 * PX + col * pitch + (pitch - im.width) / 2)
+    y = round(2 * PX + row * pitch + (pitch - im.height) / 2)
+    sh, (dx, dy) = shadow(im, (0.5, 0.8), 1.0, 0.3)
+    flat.alpha_composite(sh, (x + dx, y + dy)); flat.alpha_composite(im, (x, y))
+mine = perspective(flat, 0.7, 0.56)
+place(mine, 750, 1615, rot=1.5, flat=False)
 
-# a fan of event cards on the left: Mine Collapse, Duel, Train
-CS = 1.45
-for n, (cx, cy, r) in zip((19, 30, 17), ((95, 1628, -13), (162, 1606, -1), (228, 1630, 12))):
+# ---- a fan of event cards next to the miner: Mine Collapse, Duel, Train
+CS = 1.4
+for n, (cx, cy, r) in zip((19, 30, 17), ((168, 1625, -13), (232, 1604, -1), (294, 1628, 12))):
     im = card(n).resize((round(63.5 * CS * PX), round(88.9 * CS * PX)), Image.LANCZOS)
     place(im, cx, cy, rot=r, lift=1.4)
 
-# meeples on the board: exploring the mine, and mining at 1$ and 2$
+# ---- meeples on the board: exploring the mine, and mining at 1$ and 2$
 for name, u, v in (("meeple-red", 0.10, 0.31), ("meeple-blue", 0.555, 0.31), ("meeple-yellow", 0.63, 0.31)):
     place(render3d(name, MEEPLE_PPM, 1.7), *on_board(u, v), flat=False)
 
-# the carts, bigger than life so they read from a distance: one in front of the cards, one under the mine
-place(render3d("cart-a", CART_PPM, 2.3), 128, 1738, flat=False)
-place(render3d("cart-b", CART_PPM, 2.4), 735, 1712, flat=False)
+# ---- the carts, bigger than life so they read from a distance: three miners each
+place(render3d("cart-a", CART_PPM, 2.3), 250, 1735, flat=False)
+place(render3d("cart-b", CART_PPM, 2.3), 655, 1730, flat=False)
 
 layer.save(OUT / "dakota-spread.png", dpi=(DPI, DPI))
 print("dakota spread", layer.size)

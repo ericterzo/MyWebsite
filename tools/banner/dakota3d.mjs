@@ -25,14 +25,13 @@ const C = { red: '#b3261e', yellow: '#e9b913', blue: '#1f57a8', green: '#2f7d32'
 
 // Each job: a file name and what goes in the scene. Meeples: colour, position (mm, cart
 // coordinates: the cart is centred on 0,0 with its floor at z=0), and rotation (degrees, x y z).
+// The cart inside: floor at z=10.6, 19.4 mm between the side walls, 30 mm between the end walls
+// at the floor. A meeple is 16 x 17 mm and 10 mm thick, so three stand in a row along the cart.
+const FLOOR = 10.6;
+const row = (cols) => cols.map((c, i) => ({ c, p: [0, (i - (cols.length - 1) / 2) * 10.1, FLOOR], r: [0, 0, [3, -4, 2][i]] }));
 const JOBS = [
-  { name: 'cart-a', cart: true, yaw: 62, meeples: [
-    { c: C.green, p: [0, -6.5, 15.5], r: [62, 0, 4] },
-    { c: C.white, p: [0.5, 0, 16.5], r: [58, 0, -10] },
-    { c: C.red, p: [-0.5, 8.5, 15.5], r: [66, 0, 8] } ] },
-  { name: 'cart-b', cart: true, yaw: -64, meeples: [
-    { c: C.yellow, p: [0, -6, 15.5], r: [60, 0, -6] },
-    { c: C.blue, p: [0.5, 6, 16], r: [64, 0, 10] } ] },
+  { name: 'cart-a', cart: true, yaw: 62, meeples: row([C.green, C.white, C.red]) },
+  { name: 'cart-b', cart: true, yaw: -64, meeples: row([C.yellow, C.blue, C.black]) },
   ...Object.entries(C).map(([k, c]) => ({ name: `meeple-${k}`, meeples: [{ c, p: [0, 0, 0], r: [0, 0, 0] }], yaw: 18 })),
 ];
 
@@ -75,10 +74,10 @@ const cartMat = new THREE.MeshStandardMaterial({ color: 0x9c9c98, roughness: 0.6
 // the meeple: Eric's outline, extruded with a soft bevel; 16 mm tall, 10 mm thick
 const svg = new SVGLoader().parse(await (await fetch('/meeple.svg')).text());
 const shapes = svg.paths.filter(p => p.color.getHex() === 0).flatMap(p => p.toShapes(true));
-const mGeo = new THREE.ExtrudeGeometry(shapes, { depth: 70, bevelEnabled: true, bevelThickness: 16, bevelSize: 12, bevelSegments: 6, curveSegments: 24 });
+const mGeo = new THREE.ExtrudeGeometry(shapes, { depth: 196, bevelEnabled: true, bevelThickness: 26, bevelSize: 14, bevelSegments: 6, curveSegments: 24 });
 mGeo.computeBoundingBox(); const mb = mGeo.boundingBox;
 mGeo.translate(-(mb.min.x + mb.max.x) / 2, -mb.max.y, -(mb.min.z + mb.max.z) / 2);   // feet at y=0
-const k = 15 / (mb.max.y - mb.min.y); mGeo.scale(k, k, k);
+const k = 16 / (mb.max.y - mb.min.y); mGeo.scale(k, k, k);
 mGeo.rotateX(-Math.PI / 2);                                                            // stand up along z (svg y runs down)
 mGeo.computeVertexNormals();
 
