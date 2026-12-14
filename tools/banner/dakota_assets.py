@@ -99,6 +99,24 @@ def tile(name, size_mm):
     im = Image.fromarray(rgb).resize((n // 2, n // 2), Image.LANCZOS)
     return rounded(im, round(0.5 * PX))
 
+
+def token(sheet, box):
+    """A building token cut out of its Game Crafter punch-out sheet (GAME CRAFTER PRINTS/): the
+    region `box` (px), with the sheet's flat orange background flooded away from the corners."""
+    from PIL import ImageDraw as D
+    im = Image.open(SRC / "GAME CRAFTER PRINTS" / sheet).convert("RGB").crop(box)
+    key = Image.new("RGB", im.size)
+    key.paste(im)
+    for c in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
+        D.floodfill(key, c, (255, 0, 255), thresh=40)
+    a = np.all(np.asarray(key) == (255, 0, 255), -1)
+    m = Image.fromarray(((~a) * 255).astype("uint8")).filter(ImageFilter.MinFilter(3))
+    D.floodfill(m, (m.width // 2, m.height // 2), 128)          # only the token in the middle,
+    m = m.point(lambda v: 255 if v == 128 else 0)                 # not bits of its neighbours
+    out = im.convert("RGBA")
+    out.putalpha(m)
+    return out.crop(out.getchannel("A").getbbox())
+
 def render3d(name, px_per_mm_render, scale):
     """A cart or meeple from dakota3d.mjs, cropped, at `scale` times life size."""
     im = Image.open(OUT / "dakota" / f"{name}.png").convert("RGBA")
@@ -199,6 +217,14 @@ def on_board(u, v):
     x, y = (u - 0.5) * bw, (v - 0.5) * bh
     c, s = np.cos(np.radians(BROT)), np.sin(np.radians(BROT))
     return BX + x * c - y * s, BY + x * s + y * c
+
+# ---- building tokens on the board's town spaces: a Saloon in the middle of the bottom row, a
+# School in the middle of the top-right row (sizes from the punch-out sheets at 300 dpi)
+for sheet, box, u, v in (("CustomLargePunchout_Houses_front.png", (690, 2540, 1230, 3080), 0.425, 0.895),
+                         ("CustomMediumPunchout_Schools_front.png", (280, 590, 830, 1260), 0.580, 0.635)):
+    im = token(sheet, box)
+    im = im.resize((round(im.width * BS), round(im.height * BS)), Image.LANCZOS)   # same scale as the board
+    place(im, *on_board(u, v), rot=BROT + (1.5 if u < 0.5 else -2.0), lift=1.6)
 
 # ---- the mine on the right, seen at an angle like the carts: it starts at the nearest tile and
 # forks as it runs away from the viewer. (column, row) with row 4 nearest; tile file; quarter turns.

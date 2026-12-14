@@ -37,6 +37,7 @@ On Windows: italian-cards' build imports Playwright from `/opt/node-tools/node_m
 |---|---|---|
 | Event cards (Mine Collapse, Duel, Train) | `DECK DESIGN/Deck EXP/Export_19, 30, 17.png` (bleed trimmed) | about 210 dpi |
 | Player board | `Boards/new_player board.png` | about 260 dpi |
+| Saloon and School tokens on the board | cut out of `GAME CRAFTER PRINTS/CustomLargePunchout_Houses_front.png` and `CustomMediumPunchout_Schools_front.png` | about 290 dpi |
 | Mine tiles | `MineTiles/*.png` (300 px), redrawn sharp at 300 dpi from their flat colours, laid out in play (every tunnel leads back to the entrance at the nearest tile; `check_mine()` stops the build otherwise), rock darkened, tilted away from the viewer | 300 dpi |
 | Mine carts, meeples | `Prints/minecart 3p.obj` and `Symbols/meeple.svg`, rendered in 3D by `dakota3d.mjs`; the meeples are 10 mm thick, so three stand in a row in a cart | 300 dpi or more |
 | Miner silhouette (left) | the 851 × 1782 px miner in `BOX/Dakotabox_2.pdf`, 300 mm tall | 151 dpi |
