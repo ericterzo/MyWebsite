@@ -22,6 +22,7 @@ python3 tools/banner/dakota_assets.py        # the Dakota component spread, out/
 node tools/banner/preview.cjs                # quick previews: out/preview/banner.png and dakota.png
 node tools/banner/pdf.cjs banner-hex.html verdant-outpost-banner-hex-85x200cm.pdf    # vector print PDF in out/
 python3 tools/banner/render300.py            # 300 dpi PNG + PDF of the hexagon version
+python3 tools/banner/upload.py               # the same as a JPEG + PDF under 64 MB, for a printer's upload form
 python3 tools/banner/big.py verdant-outpost-banner-hex-85x200cm                      # 600 dpi JPEG + TIFF
 ```
 
