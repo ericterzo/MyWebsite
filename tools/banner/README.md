@@ -1,4 +1,4 @@
-# Verdant Outpost roll-up banner (85 × 200 cm)
+# Verdant Outpost roll-up banner (85 Ã— 200 cm)
 
 Three versions of the banner, built from HTML into a print PDF and rasters. Not part of the website: `tools/` is never published.
 
@@ -26,7 +26,17 @@ python3 tools/banner/upload.py               # the same as a JPEG + PDF under 64
 python3 tools/banner/big.py verdant-outpost-banner-hex-85x200cm                      # 600 dpi JPEG + TIFF
 ```
 
-Everything is in millimetres on an 850 � 2000 mm page. `out/` is not committed.
+With 1.5 in (38.1 mm) of bleed on every side, 926.2 x 2076.2 mm, for a printer that wants it. Only the
+backgrounds grow; `out/preview/bleed.png` shows the finished size in red:
+
+```
+python3 tools/banner/bleed_assets.py
+node tools/banner/pdf.cjs banner-hex.html verdant-outpost-banner-hex-85x200cm-bleed.pdf --bleed
+python3 tools/banner/render300.py verdant-outpost-banner-hex-85x200cm-bleed --bleed
+python3 tools/banner/upload.py verdant-outpost-banner-hex-85x200cm-bleed --bleed
+```
+
+Everything is in millimetres on an 850 × 2000 mm page. `out/` is not committed.
 
 On Windows: italian-cards' build imports Playwright from `/opt/node-tools/node_modules` and builds paths from `URL.pathname`. Link `C:\opt\node-tools\node_modules` to a `node_modules` that has Playwright, and use `fileURLToPath` in `build/cards.mjs`, `build/box/render.mjs` (and `hat.as_posix()` in `build/box/art.py`).
 
@@ -41,7 +51,7 @@ On Windows: italian-cards' build imports Playwright from `/opt/node-tools/node_m
 | Saloon and School tokens on the board | cut out of `GAME CRAFTER PRINTS/CustomLargePunchout_Houses_front.png` and `CustomMediumPunchout_Schools_front.png` | about 290 dpi |
 | Mine tiles | `MineTiles/*.png` (300 px), redrawn sharp at 300 dpi from their flat colours, laid out in play (every tunnel leads back to the entrance at the nearest tile; `check_mine()` stops the build otherwise), rock darkened, tilted away from the viewer | 300 dpi |
 | Mine carts, meeples | `Prints/minecart 3p.obj` and `Symbols/meeple.svg`, rendered in 3D by `dakota3d.mjs`; the meeples are 10 mm thick, so three stand in a row in a cart | 300 dpi or more |
-| Miner silhouette (left) | the 851 � 1782 px miner in `BOX/Dakotabox_2.pdf`, 345 mm tall | 131 dpi |
+| Miner silhouette (left) | the 851 × 1782 px miner in `BOX/Dakotabox_2.pdf`, 345 mm tall | 131 dpi |
 | Watercolour paper behind the panel | the spattered paper in `BOX/Dakotabox_2.pdf`, turned on its side, paler, fading in under the sky (`out/dakota-paper.png`) | about 130 dpi (soft texture) |
 
 Positions, sizes and which cards and tiles are used are at the bottom of `dakota_assets.py`; the meeples in the carts are at the top of `dakota3d.mjs`.

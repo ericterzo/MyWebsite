@@ -1,15 +1,20 @@
 """A copy of the 300 dpi banner small enough for a printer's upload form (64 MB at most):
 the same pixels as a high-quality JPEG, alone and inside an 850 x 2000 mm PDF.
-Run after render300.py."""
-import io
+Run after render300.py.
+
+    python3 upload.py [name] [--bleed]      --bleed: 926.2 x 2076.2 mm, the finished 850 x 2000 mm marked as the trim box"""
+import io, sys
 from pathlib import Path
 
 import img2pdf
+import pymupdf
 from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = None
 OUT = Path(__file__).resolve().parent / "out"
-NAME = "verdant-outpost-banner-hex-85x200cm"
+args = [a for a in sys.argv[1:] if a != "--bleed"]
+B = 38.1 if "--bleed" in sys.argv else 0.0
+NAME = args[0] if args else "verdant-outpost-banner-hex-85x200cm"
 LIMIT = 60_000_000                                 # bytes; a margin under 64 MB
 
 src = Image.open(OUT / f"{NAME}-300dpi.png")
@@ -24,6 +29,11 @@ for q in (97, 95, 93, 91, 88, 85):                 # the best quality that fits;
 else:
     raise SystemExit("still too big")
 (OUT / f"{NAME}-upload.jpg").write_bytes(buf.getvalue())
-page = (img2pdf.mm_to_pt(850), img2pdf.mm_to_pt(2000))
-(OUT / f"{NAME}-upload.pdf").write_bytes(
-    img2pdf.convert(buf.getvalue(), layout_fun=img2pdf.get_layout_fun(page)))
+mm = img2pdf.mm_to_pt
+page = (mm(850 + 2 * B), mm(2000 + 2 * B))
+pdf = img2pdf.convert(buf.getvalue(), layout_fun=img2pdf.get_layout_fun(page))
+if B:
+    d = pymupdf.open(stream=pdf)
+    d[0].set_trimbox(pymupdf.Rect(mm(B), mm(B), mm(B + 850), mm(B + 2000)))
+    pdf = d.tobytes()
+(OUT / f"{NAME}-upload.pdf").write_bytes(pdf)
